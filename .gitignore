@@ -1,4 +1,5 @@
 # Docker Compose
+.env
 .env.secrets
 
 # Local database data
