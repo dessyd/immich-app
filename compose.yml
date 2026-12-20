@@ -22,6 +22,8 @@ services:
       # Thumbnails on the internal SSD (named volume), not on the USB HDD
       - thumbs:/data/thumbs
       - ${CACHE_LOCATION:-./cache}:/cache
+      # Wait for mount script to ensure /data is available before starting
+      - ./scripts/wait-for-mount.sh:/wait-for-mount.sh:ro
     env_file:
       - .env.config
       - .env.secrets
@@ -32,6 +34,7 @@ services:
       - DISABLE_QUEUE=true
     ports:
       - '2283:2283'
+    entrypoint: ["/bin/sh", "-c", "/wait-for-mount.sh && exec tini -- /bin/bash -c '/start.sh'"]
     depends_on:
       - redis
       - database
