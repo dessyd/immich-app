@@ -103,6 +103,7 @@ services:
       - "3001:3000"
     environment:
       - IMMICH_SERVER_URL=http://immich-server:2283
+      - IMMICH_API_KEY=${IMMICH_API_KEY}
       - PHASH_LOG_LEVEL=${PHASH_LOG_LEVEL:-INFO}
       - PHASH_HASH_TYPE=${PHASH_HASH_TYPE:-phash}
       - PHASH_HASH_SIZE=${PHASH_HASH_SIZE:-8}
@@ -113,6 +114,8 @@ services:
       - PHASH_BATCH_SIZE=${PHASH_BATCH_SIZE:-100}
       - PHASH_MAX_CONCURRENT=${PHASH_MAX_CONCURRENT:-4}
       - IMMICH_TIMEOUT=${IMMICH_TIMEOUT:-30}
+      - IMMICH_MAX_CONCURRENT=${IMMICH_MAX_CONCURRENT:-4}
+      - IMMICH_BATCH_SIZE=${IMMICH_BATCH_SIZE:-100}
       - TZ=${TZ}
     volumes:
       - phash-cache:/app/data
