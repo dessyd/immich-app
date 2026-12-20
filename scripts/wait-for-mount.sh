@@ -2,7 +2,7 @@
 # Script d'attente pour s'assurer que le point de montage est accessible
 # avant de lancer l'application Immich
 # Usage: Ce script est conçu pour être utilisé comme entrypoint dans Docker
-# Il attend que le volume monté soit accessible, puis exécute la commande principale
+# Il attend que le volume monté soit accessible, puis exécute la commande Immich
 
 set -e
 
@@ -24,8 +24,11 @@ while [ $ATTEMPT -lt $MAX_ATTEMPTS ]; do
     TEST_FILE="$MOUNT_POINT/.mount_check_$$"
     if touch "$TEST_FILE" 2>/dev/null && rm -f "$TEST_FILE" 2>/dev/null; then
       echo "[wait-for-mount] ✅ $MOUNT_POINT est prêt (tentative $ATTEMPT/$MAX_ATTEMPTS)"
-      echo "[wait-for-mount] Lancement de la commande principale..."
-      exec "$@"
+      
+      # Exécuter la commande principale d'Immich
+      # Dans l'image immich-server:v4, la commande par défaut est "start.sh"
+      echo "[wait-for-mount] Lancement de Immich..."
+      exec tini -- /bin/bash -c 'start.sh'
     fi
   fi
   

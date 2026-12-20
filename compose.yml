@@ -34,7 +34,7 @@ services:
       - DISABLE_QUEUE=true
     ports:
       - '2283:2283'
-    entrypoint: ["/bin/sh", "-c", "/wait-for-mount.sh && exec tini -- /bin/bash -c '/start.sh'"]
+    entrypoint: /wait-for-mount.sh
     depends_on:
       - redis
       - database
