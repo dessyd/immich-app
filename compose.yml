@@ -12,29 +12,26 @@ name: immich
 services:
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:v4.0.0
+    image: ghcr.io/immich-app/immich-server:v4
     # extends:
     #   file: hwaccel.transcoding.yml
     #   service: cpu # set to one of [nvenc, quicksync, rkmpp, vaapi, vaapi-wsl] for accelerated transcoding
     volumes:
-      # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env.config file
-      - /mnt/hd3tb/photos:/data
-      # Thumbnails on the internal SSD (named volume), not on the USB HDD
+      # UPLOAD_LOCATION must be supplied to Compose itself (for example via a shell
+      # variable or .env), not only through env_file: env_file is for containers.
+      - ${UPLOAD_LOCATION:-/mnt/hd3tb/photos}:/data
+      # Managed named volume: Compose creates it and Docker stores it on the configured Docker data root (normally SSD).
       - thumbs:/data/thumbs
       - ${CACHE_LOCATION:-./cache}:/cache
-      # Wait for mount script to ensure /data is available before starting
-      - ./scripts/wait-for-mount.sh:/wait-for-mount.sh:ro
     env_file:
       - .env.config
       - .env.secrets
     environment:
-      - TZ=${TZ}
       - DISABLE_STORAGE_CHECK=true
       - DISABLE_ENCODED_VIDEO_CHECK=true
       - DISABLE_QUEUE=true
     ports:
       - '2283:2283'
-    entrypoint: /wait-for-mount.sh
     depends_on:
       - redis
       - database
@@ -48,8 +45,7 @@ services:
     # Alternative: v4-rocm pour une meilleure intégration AMD future
     image: ghcr.io/immich-app/immich-machine-learning:main-openvino
     environment:
-      MACHINE_LEARNING_MODEL_REVISION: v2
-      TZ: ${TZ}
+      - MACHINE_LEARNING_MODEL_REVISION=v2
     devices:
       - /dev/kfd
       - /dev/dri
@@ -65,8 +61,6 @@ services:
   redis:
     container_name: immich_redis
     image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
-    environment:
-      - TZ=${TZ}
     env_file:
       - .env.config
       - .env.secrets
@@ -78,13 +72,8 @@ services:
     container_name: immich_postgres
     image: ghcr.io/immich-app/postgres:19-vectorchord1.5.0
     environment:
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_DB: ${DB_DATABASE_NAME}
-      POSTGRES_INITDB_ARGS: '--data-checksums'
-      TZ: ${TZ}
-      # Uncomment the DB_STORAGE_TYPE: 'HDD' var if your database isn't stored on SSDs
-      # DB_STORAGE_TYPE: 'HDD'
+      - POSTGRES_INITDB_ARGS=--data-checksums
+      - DB_STORAGE_TYPE=SSD
     volumes:
       # Do not edit the next line. If you want to change the database storage location on your system, edit the value of DB_DATA_LOCATION in the .env.config file
       - ${DB_DATA_LOCATION:-./postgres}:/var/lib/postgresql/data
@@ -106,7 +95,6 @@ services:
       - "3001:3000"
     environment:
       - IMMICH_SERVER_URL=http://immich-server:2283
-      - IMMICH_API_KEY=${IMMICH_API_KEY}
       - PHASH_LOG_LEVEL=${PHASH_LOG_LEVEL:-INFO}
       - PHASH_HASH_TYPE=${PHASH_HASH_TYPE:-phash}
       - PHASH_HASH_SIZE=${PHASH_HASH_SIZE:-8}
@@ -119,19 +107,12 @@ services:
       - IMMICH_TIMEOUT=${IMMICH_TIMEOUT:-30}
       - IMMICH_MAX_CONCURRENT=${IMMICH_MAX_CONCURRENT:-4}
       - IMMICH_BATCH_SIZE=${IMMICH_BATCH_SIZE:-100}
-      - TZ=${TZ}
     volumes:
       - phash-cache:/app/data
     env_file:
       - .env.config
       - .env.secrets
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:3000/health').raise_for_status()"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
     depends_on:
       - immich-server
 
@@ -139,6 +120,4 @@ volumes:
   model-cache:
   thumbs:
     name: immich_thumbs
-    external: true
   phash-cache:
-
