@@ -7,6 +7,9 @@ postgres/
 # Local cache
 cache/
 
+# Logs
+logs/
+
 # pHash Plugin
 plugins/immich-phash-plugin/data/
 plugins/immich-phash-plugin/.env
