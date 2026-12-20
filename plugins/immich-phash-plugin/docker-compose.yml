@@ -1,0 +1,95 @@
+version: '3.8'
+
+services:
+  immich-phash-plugin:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: immich-phash-plugin
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./config:/app/config
+      - ./data:/app/data
+    environment:
+      - IMMICH_SERVER_URL=${IMMICH_SERVER_URL:-http://immich-server:2283}
+      - IMMICH_API_KEY=${IMMICH_API_KEY}
+      - PHASH_THRESHOLD=${PHASH_THRESHOLD:-5}
+      - PHASH_HASH_SIZE=${PHASH_HASH_SIZE:-8}
+      - BATCH_SIZE=${BATCH_SIZE:-100}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - WORKERS=${WORKERS:-4}
+    networks:
+      - immich_network
+    depends_on:
+      - immich-server
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:3000/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  immich-server:
+    image: ghcr.io/immich-app/server:latest
+    container_name: immich-server
+    restart: unless-stopped
+    ports:
+      - "2283:2283"
+    volumes:
+      - immich_data:/usr/src/app/upload
+    environment:
+      - NODE_ENV=production
+      - DB_HOSTNAME=immich-postgres
+      - DB_PORT=5432
+      - DB_DATABASE_NAME=immich
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+    networks:
+      - immich_network
+    depends_on:
+      - immich-postgres
+
+  immich-postgres:
+    image: tensorchord/pgvecto-rs:pg14-0.2.0
+    container_name: immich-postgres
+    restart: unless-stopped
+    volumes:
+      - immich_db_data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_USER=postgres
+      - POSTGRES_DB=immich
+    networks:
+      - immich_network
+
+  immich-microservices:
+    image: ghcr.io/immich-app/microservices:latest
+    container_name: immich-microservices
+    restart: unless-stopped
+    volumes:
+      - immich_data:/usr/src/app/upload
+    networks:
+      - immich_network
+    depends_on:
+      - immich-server
+
+  immich-web:
+    image: ghcr.io/immich-app/web:latest
+    container_name: immich-web
+    restart: unless-stopped
+    ports:
+      - "3001:3000"
+    networks:
+      - immich_network
+    depends_on:
+      - immich-server
+
+volumes:
+  immich_data:
+  immich_db_data:
+
+networks:
+  immich_network:
+    driver: bridge

@@ -1,0 +1,119 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "immich-phash-plugin"
+version = "1.0.0"
+description = "Immich plugin for detecting visually similar images using perceptual hashing (pHash)"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.11"
+authors = [
+    {name = "Python Scraper v2 Plugin", email = "plugin@python-scraper-v2.local"}
+]
+keywords = [
+    "immich",
+    "plugin",
+    "phash",
+    "perceptual-hash",
+    "duplicate-detection",
+    "image-similarity"
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: Utilities",
+]
+dependencies = [
+    "fastapi>=0.104.0",
+    "uvicorn[standard]>=0.24.0",
+    "httpx>=0.25.0",
+    "pydantic>=2.5.0",
+    "pydantic-settings>=2.1.0",
+    "imagehash>=4.5.0",
+    "Pillow>=10.0.0",
+    "numpy>=1.24.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-asyncio>=0.21.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.1.0",
+    "mypy>=1.5.0",
+    "types-Pillow>=10.0.0",
+    "types-pyyaml>=6.0.0",
+]
+cli = [
+    "click>=8.1.0",
+    "rich>=13.7.0",
+]
+heic = [
+    "pyheif>=0.6.0",
+]
+
+[project.scripts]
+immich-phash = "immich_phash_plugin.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/dessyd/python-scraper-v2/tree/main/immich-phash-plugin"
+Documentation = "https://github.com/dessyd/python-scraper-v2/tree/main/immich-phash-plugin#readme"
+Repository = "https://github.com/dessyd/python-scraper-v2.git"
+Issues = "https://github.com/dessyd/python-scraper-v2/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+ignore = [
+    "E501",  # Line too long (handled by formatter)
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+[tool.coverage.run]
+source = ["src"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "if self\.debug:",
+    "if settings\.DEBUG",
+    "raise AssertionError",
+    "raise NotImplementedError",
+    "if 0:",
+    "if __name__ == .__main__.:",
+    "class .*\.protocol.*:",
+]

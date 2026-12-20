@@ -1,0 +1,25 @@
+# Docker Compose
+.env.secrets
+
+# Local database data
+postgres/
+
+# Local cache
+cache/
+
+# pHash Plugin
+plugins/immich-phash-plugin/data/
+plugins/immich-phash-plugin/.env
+plugins/immich-phash-plugin/*.log
+plugins/immich-phash-plugin/__pycache__/
+plugins/immich-phash-plugin/**/__pycache__/
+
+# IDE/Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

@@ -12,13 +12,13 @@ name: immich
 services:
   immich-server:
     container_name: immich_server
-    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    image: ghcr.io/immich-app/immich-server:v4.0.0
     # extends:
     #   file: hwaccel.transcoding.yml
     #   service: cpu # set to one of [nvenc, quicksync, rkmpp, vaapi, vaapi-wsl] for accelerated transcoding
     volumes:
       # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env.config file
-      - ${UPLOAD_LOCATION:-./upload}:/data
+      - /mnt/hd3tb/photos:/data
       # Thumbnails on the internal SSD (named volume), not on the USB HDD
       - thumbs:/data/thumbs
       - ${CACHE_LOCATION:-./cache}:/cache
@@ -27,6 +27,9 @@ services:
       - .env.secrets
     environment:
       - TZ=${TZ}
+      - DISABLE_STORAGE_CHECK=true
+      - DISABLE_ENCODED_VIDEO_CHECK=true
+      - DISABLE_QUEUE=true
     ports:
       - '2283:2283'
     depends_on:
@@ -40,7 +43,7 @@ services:
     container_name: immich_machine_learning
     # Recommandé: OpenVINO avec devices pour AMD Lucienne (gfx90c)
     # Alternative: v4-rocm pour une meilleure intégration AMD future
-    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}-openvino
+    image: ghcr.io/immich-app/immich-machine-learning:main-openvino
     environment:
       MACHINE_LEARNING_MODEL_REVISION: v2
       TZ: ${TZ}
@@ -90,9 +93,46 @@ services:
     healthcheck:
       disable: false
 
+  # ===== pHash Plugin - Duplicate Detection =====
+  immich-phash-plugin:
+    container_name: immich_phash_plugin
+    build:
+      context: ./plugins/immich-phash-plugin
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      - IMMICH_SERVER_URL=http://immich-server:2283
+      - PHASH_LOG_LEVEL=${PHASH_LOG_LEVEL:-INFO}
+      - PHASH_HASH_TYPE=${PHASH_HASH_TYPE:-phash}
+      - PHASH_HASH_SIZE=${PHASH_HASH_SIZE:-8}
+      - PHASH_SIMILARITY_THRESHOLD=${PHASH_SIMILARITY_THRESHOLD:-5}
+      - PHASH_DATA_DIR=/app/data
+      - PHASH_USE_CACHE=${PHASH_USE_CACHE:-true}
+      - PHASH_MIN_IMAGE_SIZE=${PHASH_MIN_IMAGE_SIZE:-100}
+      - PHASH_BATCH_SIZE=${PHASH_BATCH_SIZE:-100}
+      - PHASH_MAX_CONCURRENT=${PHASH_MAX_CONCURRENT:-4}
+      - IMMICH_TIMEOUT=${IMMICH_TIMEOUT:-30}
+      - TZ=${TZ}
+    volumes:
+      - phash-cache:/app/data
+    env_file:
+      - .env.config
+      - .env.secrets
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:3000/health').raise_for_status()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    depends_on:
+      - immich-server
+
 volumes:
   model-cache:
   thumbs:
     name: immich_thumbs
     external: true
+  phash-cache:
 
