@@ -1,7 +1,7 @@
 # Immich Management Makefile
 # Usage: make <target>
 
-.PHONY: help up status cleanup cleanup-dry cleanup-scan health logs
+.PHONY: help up down status cleanup cleanup-dry cleanup-scan health logs
 
 # Colors
 GREEN := \033[0;32m
@@ -22,6 +22,10 @@ up: ## Start all services
 	@test -f .env.config || { echo "Missing .env.config"; exit 1; }
 	@test -f .env.secrets || { echo "Missing .env.secrets"; exit 1; }
 	docker compose $(COMPOSE_ENV_FILES) up -d
+
+down: ## Stop all services
+	@echo "$(YELLOW)Stopping services...$(NC)"
+	docker compose $(COMPOSE_ENV_FILES) down
 
 status: ## Show status of all services
 	@echo "$(YELLOW)Service Status:$(NC)"
