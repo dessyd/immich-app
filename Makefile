@@ -1,7 +1,7 @@
 # Immich Management Makefile
 # Usage: make <target>
 
-.PHONY: help up down status cleanup cleanup-dry cleanup-scan health logs
+.PHONY: help up down status cleanup cleanup-dry cleanup-scan health logs cleanup-logs
 
 # Colors
 GREEN := \033[0;32m
@@ -51,7 +51,11 @@ health: ## Check health of all services
 	curl -s http://localhost:2283/api/users/me -H "x-api-key: $$(grep IMMICH_API_KEY .env.secrets | cut -d= -f2)" | jq '{status: "ok", user: .email}' || echo "Immich server: DOWN"
 	curl -s http://localhost:3001/api/v1/health | jq || echo "pHash plugin: DOWN"
 
-logs: ## Show cleanup logs
+logs: ## Show all service logs (follow)
+	@echo "$(YELLOW)Following all service logs (Ctrl+C to stop):$(NC)"
+	docker compose $(COMPOSE_ENV_FILES) logs -f
+
+cleanup-logs: ## Show cleanup logs
 	@echo "$(YELLOW)Recent cleanup logs:$(NC)"
 	ls -lh logs/ 2>/dev/null || echo "No logs directory"
 
