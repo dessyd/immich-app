@@ -1,7 +1,15 @@
 #!/bin/bash
 # Script automatique de nettoyage des doublons Immich
-# Version: 2.0
-# Utilisation: ./clean_duplicates.sh [--dry-run] [--no-trash-empty] [--threshold N] [--log FILE]
+# Version: 3.0 - avec gestion des grands volumes (>7500 images)
+# Utilisation: ./clean_duplicates.sh [OPTIONS]
+#
+# Options:
+#   --dry-run          Mode simulation (pas de suppression)
+#   --no-trash-empty   Ne pas vider la corbeille après suppression
+#   --threshold N       Seuil de similarité (0-64, défaut: 5)
+#   --log FILE         Fichier de log personnalisé
+#   --full             Scanner TOUTE la bibliothèque (ignore le cache incrémental)
+#   --days N           Scanner les images des N derniers jours (défaut: 7 si pas --full)
 
 set -euo pipefail
 
@@ -11,9 +19,23 @@ PLUGIN_URL="http://localhost:3001"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 LOG_FILE="$ROOT_DIR/logs/clean_duplicates_$(date +%Y%m%d_%H%M%S).log"
+STATE_FILE="$ROOT_DIR/data/phash/last_scan_state.json"
+
+# Valeurs par défaut
 DRY_RUN=false
 EMPTY_TRASH=true
 THRESHOLD=5
+FULL_SCAN=false
+DAYS=7
+
+# Créer les dossiers nécessaires
+mkdir -p "$(dirname "$LOG_FILE")"
+mkdir -p "$(dirname "$STATE_FILE")"
+
+# Initialiser le state file s'il n'existe pas
+if [ ! -f "$STATE_FILE" ]; then
+    echo '{"last_scan": null, "total_scanned": 0}' > "$STATE_FILE"
+fi
 
 # Parse arguments
 while [[ $# -gt 0 ]]; do
@@ -34,25 +56,41 @@ while [[ $# -gt 0 ]]; do
             LOG_FILE="$2"
             shift 2
             ;;
+        --full)
+            FULL_SCAN=true
+            shift
+            ;;
+        --days)
+            DAYS="$2"
+            shift 2
+            ;;
         *)
-            echo "Usage: $0 [--dry-run] [--no-trash-empty] [--threshold N] [--log FILE]"
+            echo "Usage: $0 [--dry-run] [--no-trash-empty] [--threshold N] [--log FILE] [--full] [--days N]"
+            echo ""
+            echo "Options:"
+            echo "  --dry-run          Mode simulation (pas de suppression)"
+            echo "  --no-trash-empty   Ne pas vider la corbeille"
+            echo "  --threshold N       Seuil de similarité (0-64, défaut: 5)"
+            echo "  --log FILE         Fichier de log personnalisé"
+            echo "  --full             Scanner TOUTE la bibliothèque"
+            echo "  --days N           Scanner les images des N derniers jours (défaut: 7)"
             exit 1
             ;;
     esac
 done
 
-# Créer le dossier logs s'il n'existe pas
-mkdir -p "$(dirname "$LOG_FILE")"
-
 # Rediriger toute la sortie vers le log
 exec > >(tee -a "$LOG_FILE") 2>&1
 
 echo "========================================"
-echo "🧹 Immich Duplicates Cleanup"
+echo "🧹 Immich Duplicates Cleanup v3.0"
 echo "   Date: $(date)"
 echo "   Mode: ${DRY_RUN:-false} (dry-run: $DRY_RUN, empty-trash: $EMPTY_TRASH)"
 echo "   Threshold: $THRESHOLD"
+echo "   Full scan: $FULL_SCAN"
+echo "   Days: ${DAYS} (since: $(date -d "${DAYS} days ago" +%Y-%m-%d))" 2>/dev/null || echo "   Days: ${DAYS}"
 echo "   Log: $LOG_FILE"
+echo "   State: $STATE_FILE"
 echo "========================================"
 
 # Récupérer l'API key
@@ -77,11 +115,31 @@ fi
 echo "✅ Services accessibles"
 echo ""
 
-# Lancer le scan
-echo "🔄 Lancement du scan pour détecter les doublons..."
+# Déterminer la date de début du scan
+if [ "$FULL_SCAN" = true ]; then
+    ADDED_AFTER=""
+    echo "🔄 Mode FULL SCAN: analyse de TOUTE la bibliothèque..."
+else
+    # Utiliser la date du dernier scan + 1 jour pour éviter les doublons
+    LAST_SCAN=$(jq -r '.last_scan' "$STATE_FILE" 2>/dev/null || echo "null")
+    
+    if [ "$LAST_SCAN" = "null" ] || [ -z "$LAST_SCAN" ]; then
+        # Premier scan ou state corrompu: scanner les 7 derniers jours
+        ADDED_AFTER=$(date -d "${DAYS} days ago" +%Y-%m-%dT00:00:00Z 2>/dev/null || date -v-${DAYS}d +%Y-%m-%dT00:00:00Z)
+        echo "🔄 Premier scan: analyse des ${DAYS} derniers jours..."
+    else
+        # Scanner depuis la dernière exécution
+        ADDED_AFTER=$(date -d "$LAST_SCAN" +%Y-%m-%dT00:00:00Z 2>/dev/null || echo "$LAST_SCAN")
+        echo "🔄 Scan incrémental: analyse depuis $ADDED_AFTER..."
+    fi
+fi
+
+# Lancer le scan avec pagination complète
+# Utiliser page_size=1000 pour traiter par lots de 1000
+# Le plugin gère la pagination automatiquement
 SCAN_RESPONSE=$(curl -s -X POST "$PLUGIN_URL/api/v1/scan" \
   -H "Content-Type: application/json" \
-  -d "{\"similarity_threshold\": $THRESHOLD, \"force_recompute\": true}")
+  -d "{\"similarity_threshold\": $THRESHOLD, \"force_recompute\": false, \"page_size\": 1000$( [ -n "$ADDED_AFTER" ] && echo ", \"added_after\": \"$ADDED_AFTER\"" || echo "")}")
 
 SUCCESS=$(echo "$SCAN_RESPONSE" | jq -r '.success')
 if [ "$SUCCESS" != "true" ]; then
@@ -98,6 +156,11 @@ echo "   - Images analysées: $TOTAL_IMAGES"
 echo "   - Doublons trouvés: $TOTAL_DUPLICATES"
 echo "   - Groupes de doublons: $TOTAL_GROUPS"
 echo ""
+
+# Mettre à jour le state file avec la date du scan
+CURRENT_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+jq -n --arg last_scan "$CURRENT_TIME" --argjson total_scanned "$TOTAL_IMAGES" \
+    '{last_scan: $last_scan, total_scanned: $total_scanned}' > "$STATE_FILE"
 
 if [ "$TOTAL_GROUPS" -eq 0 ]; then
     echo "✅ Aucun doublon trouvé. Rien à faire."
@@ -224,6 +287,7 @@ echo "   - Groupes traités: $TOTAL_GROUPS"
 echo "   - Assets supprimés: $DELETED_COUNT"
 echo "   - Échecs: $ERROR_COUNT"
 echo "   - Log: $LOG_FILE"
+echo "   - State: $STATE_FILE"
 echo "=========================================="
 
 exit 0

@@ -66,9 +66,9 @@ class ImmichConfig(BaseSettings):
     
     # Batch size for processing assets
     batch_size: int = Field(
-        default=100,
+        default=1000,
         ge=10,
-        le=500,
+        le=5000,
         description="Number of assets to process in each batch"
     )
     

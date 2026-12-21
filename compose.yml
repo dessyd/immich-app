@@ -106,7 +106,7 @@ services:
       - PHASH_MAX_CONCURRENT=${PHASH_MAX_CONCURRENT:-4}
       - IMMICH_TIMEOUT=${IMMICH_TIMEOUT:-30}
       - IMMICH_MAX_CONCURRENT=${IMMICH_MAX_CONCURRENT:-4}
-      - IMMICH_BATCH_SIZE=${IMMICH_BATCH_SIZE:-100}
+      - IMMICH_BATCH_SIZE=1000
     volumes:
       - phash-cache:/app/data
     env_file:

@@ -207,7 +207,7 @@ class ScanRequest(BaseModel):
     
     # Pagination
     page: int = Field(default=1, ge=1, description="Page number")
-    page_size: int = Field(default=100, ge=1, le=500, description="Items per page")
+    page_size: int = Field(default=1000, ge=1, le=5000, description="Items per page")
 
 
 class AssetHashRequest(BaseModel):

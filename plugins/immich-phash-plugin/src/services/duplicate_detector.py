@@ -113,10 +113,12 @@ class DuplicateDetector:
                     album_assets = await self.immich_client.get_assets_in_album(album["id"])
                     assets_to_process = album_assets
             else:
-                # Process all assets
+                # Process all assets with batch size from request or config
+                batch_size = request.page_size or self.immich_client.config.batch_size
                 async for asset in self.immich_client.get_all_assets(
                     added_after=request.added_after,
-                    added_before=request.added_before
+                    added_before=request.added_before,
+                    batch_size=batch_size
                 ):
                     assets_to_process.append(asset)
             

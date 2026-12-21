@@ -112,19 +112,28 @@ class ImmichClient:
             "size": page_size,
         }
         
+        # Add date filters if provided
+        if added_after:
+            payload["addedAfter"] = added_after.isoformat()
+        if added_before:
+            payload["addedBefore"] = added_before.isoformat()
+        
         # For v4 compatibility, use POST /api/search/metadata
-        # which returns assets in the format: {"assets": {"count": N, "items": [...]}}
+        # which returns: {"assets": {"count": N, "items": [...]}, "nextPage": "2", ...}
         response = await self._make_request("POST", "/api/search/metadata", json=payload)
         data = response.json()
         
-        # Transform to match the expected format
+        # Extract items and count from the API response
         items = data.get("assets", {}).get("items", [])
-        count = data.get("assets", {}).get("count", 0)
+        count = data.get("assets", {}).get("count", len(items))
+        next_page = data.get("nextPage")
         
+        # Store nextPage in the result so get_all_assets can use it
         return {
             "assets": items,
-            "totalPages": (count + page_size - 1) // page_size if count > 0 else 1,
-            "totalCount": count
+            "totalPages": 9999,  # Large number to force pagination via nextPage
+            "totalCount": count,
+            "nextPage": next_page
         }
     
     async def get_all_assets(
@@ -167,11 +176,17 @@ class ImmichClient:
                     yield asset
                 
                 # Check if there are more pages
-                total_pages = result.get("totalPages", 1)
-                if page >= total_pages:
+                # If we got fewer items than requested, this is the last page
+                if len(assets) < page_size:
                     break
                 
-                page += 1
+                # Also check nextPage if available
+                next_page = result.get("nextPage")
+                if next_page is None or next_page == "" or next_page == str(page):
+                    # No explicit nextPage, but try next page anyway if we got a full batch
+                    page += 1
+                else:
+                    page = int(next_page)
                 
             except Exception as e:
                 logger.error(f"Error fetching page {page}: {e}")
