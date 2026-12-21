@@ -27,3 +27,4 @@ plugins/immich-phash-plugin/**/__pycache__/
 # OS
 .DS_Store
 Thumbs.db
+data/phash/last_scan_state.json
